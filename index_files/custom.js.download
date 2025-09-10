@@ -1,0 +1,2194 @@
+const event_id = $("#event_id").val();
+var limit = $("#limit").val();
+var language = $("#language").val();
+
+// Wishlist
+function reserveItem(id, picture, name) {
+    $('#reserve-item-id').val(id);
+    $('#reserve-item-picture').attr('src', picture);
+    $('#reserve-item-name').html(name);
+    $("#wishlist-items").addClass("hidden");
+    $("#wishlist-form").removeClass("hidden");
+
+    $("#wishlistModal").removeClass("active");
+    setTimeout(() => {
+        $("#wishlistModal").addClass("active");
+    }, 10);
+}
+
+$("#cancel-reserve").click(function () {
+    show_wishlist_items();
+
+    $("#wishlistModal").removeClass("active");
+    setTimeout(() => {
+        $("#wishlistModal").addClass("active");
+    }, 10);
+});
+
+$(function () {
+    $("#wishlist_form").on("submit", function (e) {
+        e.preventDefault();
+
+        $.ajax({
+            url: $(this).attr("action"),
+            method: $(this).attr("method"),
+            data: new FormData(this),
+            processData: false,
+            dataType: "json",
+            contentType: false,
+            success: function (data) {
+                if (data.status) {
+                    $("#wishlist_form")[0].reset();
+                    wishlist_success();
+                    $("#wishlist").click();
+                    closeModal();
+                    $(`#item_${data.id}`).html('<button class="rsvp-btn w-full ml-1" disabled>' +
+                                                    '<i class="fa-solid fa-circle-check"></i>' +
+                                                    '<span> ' + (language === 'en' ? 'Reserved' : 'Telah Ditempah') + '</span>' +
+                                                '</button>')
+                }
+            },
+        });
+    });
+});
+
+function show_wishlist_items() {
+    $("#wishlist-items").removeClass("hidden");
+    $("#wishlist-form").addClass("hidden");
+}
+
+function wishlist_success() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "success",
+        title: language === 'en' ? "The item has successfully reserved by you!" : "Item ini berjaya ditempah oleh anda!",
+    });
+}
+
+// RSVP
+$(function () {
+    $("#rsvp_form").on("submit", function (e) {
+        e.preventDefault();
+
+        $.ajax({
+            url: $(this).attr("action"),
+            method: $(this).attr("method"),
+            data: new FormData(this),
+            processData: false,
+            dataType: "json",
+            contentType: false,
+            success: function (data) {
+                if (data.status === 1) 
+                {
+                    $("#rsvp_form")[0].reset();
+                    rsvp_success();
+                    $("#rsvp").click();
+                } 
+                else if (data.status === 2) 
+                {
+                    rsvp_end();
+                } 
+                else if (data.status === 3) 
+                {
+                    $("#rsvp_form")[0].reset();
+                    rsvp_already_in_database()
+                    $("#rsvp").click();
+                } 
+                else if (data.status === 4) 
+                {
+                    rsvp_phone_required();
+                } 
+                else 
+                {
+                    rsvp_max();
+                }
+            },
+        });
+    });
+});
+
+$(function () {
+    $("#guestbook_form").on("submit", function (e) {
+        e.preventDefault();
+
+        $.ajax({
+            url: $(this).attr("action"),
+            method: $(this).attr("method"),
+            data: new FormData(this),
+            processData: false,
+            dataType: "json",
+            contentType: false,
+            success: function (data) {
+                if (data.status) {
+                    $("#guestbook_form")[0].reset();
+                    guestbook_success();
+                    $("#book").click();
+                    load_guestbook(event_id);
+                    closeModal();
+                }
+            },
+        });
+    });
+});
+
+// RSVP Section
+function rsvp_change(select) {
+    const rsvp_hidden = document.getElementById("rsvp_hidden");
+
+    if (select.value == "Tidak Hadir") rsvp_hidden.style.display = "none";
+    else rsvp_hidden.style.display = "block";
+}
+
+$("#rsvp-btn-1, #rsvp-btn-2").click(function () {
+    $("#rsvp-button").addClass("hidden");
+    $("#rsvp-form").removeClass("hidden");
+
+    if (this.id === "rsvp-btn-2") {
+        $("#rsvp_hidden").addClass("hidden");
+        $("input[name=status]").val("Tidak Hadir");
+    } else {
+        $("#rsvp_hidden").removeClass("hidden");
+        $("input[name=status]").val("Hadir");
+    }
+    $("#rsvpModal").removeClass("active");
+    setTimeout(() => {
+        $("#rsvpModal").addClass("active");
+    }, 10);
+});
+
+$("#cancel-rsvp").click(function () {
+    show_rsvp_btn();
+    $("#rsvpModal").removeClass("active");
+    setTimeout(() => {
+        $("#rsvpModal").addClass("active");
+    }, 10);
+});
+
+function rsvp_adult(select) {
+    var newLimit = limit - select.value;
+    var currLimit = $("#child_limit").val();
+
+    $("#child_limit").empty();
+
+    for (var i = 0; i <= newLimit; i++)
+        $("#child_limit").append(
+            "<option value='" +
+                i +
+                "'" +
+                (currLimit == i ? "selected" : "") +
+                ">" +
+                i +
+                "</option>"
+        );
+}
+
+function rsvp_child(select) {
+    var newLimit = limit - select.value;
+    var currLimit = $("#adult_limit").val();
+
+    $("#adult_limit").empty();
+
+    for (var i = 1; i <= newLimit; i++)
+        $("#adult_limit").append(
+            "<option value='" +
+                i +
+                "'" +
+                (currLimit == i ? "selected" : "") +
+                ">" +
+                i +
+                "</option>"
+        );
+}
+
+function rsvp_success() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "success",
+        title: language === 'en' ? "Attendance status successfully sent!" : "Status kehadiran berjaya dihantar",
+    });
+
+    show_rsvp_btn();
+}
+
+function rsvp_already_in_database() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "warning",
+        title: language === 'en' ? "Attendance status successfully sent!" : "Status kehadiran sudah diterima",
+    });
+
+    show_rsvp_btn();
+}
+
+function rsvp_max() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "warning",
+        title: language === 'en' ? "The number of guests has reached the maximum limit!" : "Jumlah tetamu telah mencapai had maksimum!",
+    });
+}
+
+function rsvp_end() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "error",
+        title: language === 'en' ? "RSVP ended!" : "RSVP telah tamat!",
+    });
+}
+
+function rsvp_phone_required() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "error",
+        title: language === 'en' ? "Please fill in your phone number!" : "No telefon masih belum di isi!",
+    });
+}
+
+function show_rsvp_btn() {
+    $("#rsvp-button").removeClass("hidden");
+    $("#rsvp-form").addClass("hidden");
+}
+
+// End RSVP Section
+
+function guestbook_success() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "success",
+        title: language === 'en' ? "Your wish has been successfully sent!" : "Ucapan anda berjaya dihantar!",
+    });
+}
+
+//console.log("event_id: "+event_id);
+load_guestbook(event_id);
+
+// Guestbook load data
+function load_guestbook(id) {
+    $.ajax({
+        url: "/i/read-guestbook?card_id=" + id,
+        type: "get",
+        datatype: "html",
+    })
+        .done(function (data) {
+            $("#wishes").html("");
+            $("#wishes").append(data);
+            $(document).ready(function () {
+                $(".guestbook").slick({
+                    arrows: false,
+                    dots: true,
+                    infinite: false,
+                    speed: 300,
+                    adaptiveHeight: true,
+                    autoplay: true,
+                    autoplaySpeed: 3000 // Slide changes every 3 seconds
+                });
+            });
+        })
+        .fail(function (jqXHR, ajaxOptions, thrownError) {
+            /*
+            alert("No response from server");
+            */
+        });
+}
+
+var startDiv = document.getElementsByClassName("start");
+var mainDiv = document.getElementsByClassName("main-div");
+var startOverlayDiv = document.getElementsByClassName("start-overlay");
+var tutorialDiv = document.getElementsByClassName("tutorial-overlay");
+
+var rsvpModal       = document.getElementById("rsvpModal");
+var contactModal    = document.getElementById("contactModal");
+var locationModal   = document.getElementById("locationModal");
+var bookModal       = document.getElementById("bookModal");
+var calendarModal   = document.getElementById("calendarModal");
+var moneygiftModal  = document.getElementById("moneygiftModal");
+var wishlistModal   = document.getElementById("wishlistModal")
+
+var rsvpBtn         = document.getElementById("rsvp");
+var contactBtn      = document.getElementById("contact");
+var locationBtn     = document.getElementById("location");
+var bookBtn         = document.getElementById("book");
+var calendarBtn     = document.getElementById("calendar");
+var moneygiftBtn    = document.getElementById("moneygift");
+var wishlistBtn     = document.getElementById("wishlist")
+
+var closeBtn = document.getElementById("close-btn");
+
+const btn = [
+    rsvpBtn,
+    contactBtn,
+    locationBtn,
+    bookBtn,
+    calendarBtn,
+    moneygiftBtn,
+    wishlistBtn
+];
+const modal = [
+    rsvpModal,
+    contactModal,
+    locationModal,
+    bookModal,
+    calendarModal,
+    moneygiftModal,
+    wishlistModal
+];
+
+var featureMain = document.getElementsByClassName("feature-main");
+var overlay = document.getElementsByClassName("overlay");
+
+document.getElementById("rsvp").onclick = modalBtn;
+document.getElementById("contact").onclick = modalBtn;
+document.getElementById("location").onclick = modalBtn;
+document.getElementById("book").onclick = modalBtn;
+document.getElementById("calendar").onclick = modalBtn;
+document.getElementById("moneygift").onclick = modalBtn;
+document.getElementById("wishlist").onclick = modalBtn;
+
+if (document.getElementById("start-btn")) {
+    document.getElementById("start-btn").onclick = startBtn;
+
+    function startBtn(e) {
+        startOverlayDiv[0].classList.add("animated");
+        startOverlayDiv[0].classList.add("slideOutUp");
+
+        setTimeout(() => {
+            startDiv[0].remove();
+            mainDiv[0].classList.remove("hidden");
+            $(".gallery-content").slick("setPosition");
+            $(".guestbook").slick("setPosition");
+
+            
+            if($("#particles-js").length) {
+                if($("#particle_effect").val() == 'salji'||$("#particle_effect").val() == 'snow') { // Corrected this line
+                    initParticlesSnow($("#particle_color").val(), $("#particle_opacity").val());
+                } 
+                else if($("#particle_effect").val() == 'bintang'||$("#particle_effect").val() == 'star') { // Corrected this line
+                    initParticlesStar($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'confetti') { // Corrected this line
+                    initParticlesConfetti($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'firework') { // Corrected this line
+                    initParticlesFirework($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'bubble') { // Corrected this line
+                    initParticlesBubble($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'wave') { // Corrected this line
+                    initParticlesWave($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'explosion') { // Corrected this line
+                    initParticlesExplosion($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'cloud') { // Corrected this line
+                    initParticlesCloud($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'smoke') { // Corrected this line
+                    initParticlesSmoke($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'fire') { // Corrected this line
+                    initParticlesFire($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'spiral') { // Corrected this line
+                    initParticlesSpiral($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'galaxy') { // Corrected this line
+                    initParticlesGalaxy($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'repulsion') { // Corrected this line
+                    initParticlesRepulsion($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else if($("#particle_effect").val() == 'gravity') { // Corrected this line
+                    initParticlesGravity($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                else {
+                    initParticles($("#particle_color").val(), $("#particle_opacity").val());
+                }
+                
+            }
+
+            if (document.getElementById("audio"))
+                document.getElementById("audio").play();
+        }, 750);
+
+        if (localStorage.getItem("firstTime") != 1) {
+            setTimeout(() => {
+                tutorialDiv[0].classList.remove("hidden");
+                tutorialDiv[0].classList.add("animated");
+                tutorialDiv[0].classList.add("fadeIn");
+            }, 2500);
+            localStorage.setItem("firstTime", 1);
+        }
+    }
+} else {
+    setTimeout(() => {
+        tutorialDiv[0].classList.remove("hidden");
+        tutorialDiv[0].classList.add("animated");
+        tutorialDiv[0].classList.add("fadeIn");
+    }, 1500);
+}
+
+if (document.getElementById("tutorial-btn")) {
+    document.getElementById("tutorial-btn").onclick = tutorialBtn;
+
+    function tutorialBtn(e) {
+        tutorialDiv[0].classList.add("animated");
+        tutorialDiv[0].classList.add("fadeOut");
+        setTimeout(() => {
+            tutorialDiv[0].remove();
+        }, 1000);
+    }
+}
+
+function modalBtn(e) {
+    var id = this.id;
+    overlay[0].classList.add("active");
+    overlay[0].classList.remove("preload");
+    featureMain[0].classList.add("active");
+
+    btn.forEach(function (e) {
+        if (e.id == id) {
+            if (e.classList.contains("active-link")) {
+                overlay[0].classList.remove("active");
+                e.classList.remove("active-link");
+            } else {
+                overlay[0].classList.add("active");
+                e.classList.add("active-link");
+            }
+        } else {
+            e.classList.remove("active-link");
+        }
+        show_rsvp_btn();
+        show_wishlist_items();
+    });
+
+    modal.forEach(function (e) {
+        if (e.id.includes(id)) {
+            if (e.classList.contains("active")) e.classList.remove("active");
+            else {
+                e.classList.add("active");
+                $(".guestbook").slick("setPosition");
+            }
+        } else {
+            e.classList.remove("active");
+        }
+    });
+}
+
+overlay[0].onclick = function () {
+    closeModal();
+};
+
+closeBtn.onclick = function () {
+    closeModal();
+};
+
+function closeModal() {
+    btn.forEach(function (e) {
+        e.classList.remove("active-link");
+    });
+    modal.forEach(function (e) {
+        e.classList.remove("active");
+    });
+    contactModal.classList.remove("active");
+    overlay[0].classList.remove("active");
+    featureMain[0].classList.remove("active");
+}
+
+function copyAccount(data) {
+    navigator.clipboard.writeText(data);
+    copy_success();
+}
+
+function copy_success() {
+    var Toast = Swal.mixin({
+        toast: true,
+        position: "center",
+        showConfirmButton: false,
+        timer: 3000,
+    });
+    Toast.fire({
+        icon: "success",
+        title: "Copied to clipboard",
+    });
+}
+
+function copyClipboard(id) {
+    navigator.clipboard.writeText($(`#${id}`).val().replace(/<(.|\n)*?>/g, ''));
+    copy_success();
+}
+
+function initParticles(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+        {
+            particles: {
+                number: {
+                    value: 35,
+                    density: {
+                        enable: true,
+                        value_area: 800,
+                    },
+                },
+                color: {
+                    value: `${color}`,
+                },
+                shape: {
+                    type: "circle",
+                    stroke: {
+                        width: 0,
+                        color: "#000000",
+                    },
+                    polygon: {
+                        nb_sides: 5,
+                    },
+                    image: {
+                        src: "img/github.svg",
+                        width: 100,
+                        height: 100,
+                    },
+                },
+                opacity: {
+                    value: 0.5,
+                    random: true,
+                    anim: {
+                        enable: false,
+                        speed: 1,
+                        opacity_min: 0.1,
+                        sync: false,
+                    },
+                },
+                size: {
+                    value: 10,
+                    random: true,
+                    anim: {
+                        enable: false,
+                        speed: 40,
+                        size_min: 0.1,
+                        sync: false,
+                    },
+                },
+                line_linked: {
+                    enable: false,
+                    distance: 500,
+                    color: "#ffffff",
+                    opacity: 0.4,
+                    width: 2,
+                },
+                move: {
+                    enable: true,
+                    speed: 2,
+                    direction: "bottom-left",
+                    random: false,
+                    straight: false,
+                    out_mode: "out",
+                    bounce: false,
+                    attract: {
+                        enable: false,
+                        rotateX: 600,
+                        rotateY: 1200,
+                    },
+                },
+            },
+            interactivity: {
+                detect_on: "canvas",
+                events: {
+                    onhover: {
+                        enable: false,
+                        mode: "bubble",
+                    },
+                    onclick: {
+                        enable: false,
+                        mode: "repulse",
+                    },
+                    resize: true,
+                },
+                modes: {
+                    grab: {
+                        distance: 400,
+                        line_linked: {
+                            opacity: 0.5,
+                        },
+                    },
+                    bubble: {
+                        distance: 400,
+                        size: 4,
+                        duration: 0.3,
+                        opacity: 1,
+                        speed: 3,
+                    },
+                    repulse: {
+                        distance: 200,
+                        duration: 0.4,
+                    },
+                    push: {
+                        particles_nb: 4,
+                    },
+                    remove: {
+                        particles_nb: 2,
+                    },
+                },
+            },
+            retina_detect: false,
+        }
+    );
+}
+function initParticlesSnow(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+        {
+            particles: {
+                number: {
+                    value: 35,
+                    density: {
+                        enable: true,
+                        value_area: 800,
+                    },
+                },
+                color: {
+                    value: `${color}`,
+                },
+                shape: {
+                    type: "circle",
+                    stroke: {
+                        width: 0,
+                        color: "#000000",
+                    },
+                    polygon: {
+                        nb_sides: 5,
+                    },
+                    image: {
+                        src: "img/github.svg",
+                        width: 100,
+                        height: 100,
+                    },
+                },
+                opacity: {
+                    value: `${opacity}`, 
+                    random: true,
+                    anim: {
+                        enable: false,
+                        speed: 1,
+                        opacity_min: 0.1,
+                        sync: false,
+                    },
+                },
+                size: {
+                    value: 10,
+                    random: true,
+                    anim: {
+                        enable: false,
+                        speed: 40,
+                        size_min: 0.1,
+                        sync: false,
+                    },
+                },
+                line_linked: {
+                    enable: false,
+                    distance: 500,
+                    color: "#ffffff",
+                    opacity: 0.4,
+                    width: 2,
+                },
+                move: {
+                    enable: true,
+                    speed: 2,
+                    direction: "bottom-left",
+                    random: false,
+                    straight: false,
+                    out_mode: "out",
+                    bounce: false,
+                    attract: {
+                        enable: false,
+                        rotateX: 600,
+                        rotateY: 1200,
+                    },
+                },
+            },
+            interactivity: {
+                detect_on: "canvas",
+                events: {
+                    onhover: {
+                        enable: false,
+                        mode: "bubble",
+                    },
+                    onclick: {
+                        enable: false,
+                        mode: "repulse",
+                    },
+                    resize: true,
+                },
+                modes: {
+                    grab: {
+                        distance: 400,
+                        line_linked: {
+                            opacity: 0.5,
+                        },
+                    },
+                    bubble: {
+                        distance: 400,
+                        size: 4,
+                        duration: 0.3,
+                        opacity: 1,
+                        speed: 3,
+                    },
+                    repulse: {
+                        distance: 200,
+                        duration: 0.4,
+                    },
+                    push: {
+                        particles_nb: 4,
+                    },
+                    remove: {
+                        particles_nb: 2,
+                    },
+                },
+            },
+            retina_detect: false,
+        }
+    );
+}
+function initParticlesBubble(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+        {
+            "particles": {
+                "number": {
+                    "value": 50, // Number of bubbles
+                    "density": {
+                        "enable": true,
+                        "value_area": 800
+                    }
+                },
+                "color": {
+                    "value": `${color}` // Bubble color
+                },
+                "shape": {
+                    "type": "circle", // Circle shape for bubbles
+                    "stroke": {
+                        "width": 0,
+                        "color": "#000000"
+                    },
+                },
+                "opacity": {
+                    "value": `${opacity}`, // Transparency of bubbles
+                    "random": true
+                },
+                "size": {
+                    "value": 20, // Default size of bubbles
+                    "random": true
+                },
+                "move": {
+                    "enable": true,
+                    "speed": 2, // Speed of bubble movement
+                    "direction": "top", // Bubbles move upwards
+                    "out_mode": "out"
+                },
+                "line_linked": {
+                    "enable": false // No lines between bubbles
+                }
+            },
+            "interactivity": {
+                "detect_on": "canvas",
+                "events": {
+                    "onhover": {
+                        "enable": true,
+                        "mode": "bubble" // Bubbles expand when hovered over
+                    },
+                    "onclick": {
+                        "enable": true,
+                        "mode": "repulse" // Bubbles move away on click
+                    }
+                },
+                "modes": {
+                    "bubble": {
+                        "distance": 200,
+                        "size": 30,
+                        "duration": 2,
+                        "opacity": 0.8,
+                        "speed": 3
+                    },
+                    "repulse": {
+                        "distance": 400,
+                        "duration": 0.4
+                    }
+                }
+            },
+            "retina_detect": true
+        }
+    );
+}
+function initParticlesStar(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+        {
+          "particles": {
+            "number": {
+              "value": 50,          // Number of star particles
+              "density": {
+                "enable": true,      // Enable particle density
+                "value_area": 800    // Control the area covered by particles
+              }
+            },
+            "color": {
+              "value": `${color}`     // Color of the stars (white)
+            },
+            "shape": {
+              "type": "star",        // Shape of the particles (star)
+              "stroke": {
+                "width": 1,          // Stroke width for stars
+                "color": "#ffffff"   // Stroke color of stars
+              },
+              "polygon": {
+                "nb_sides": 5        // Number of sides for stars (usually 5)
+              }
+            },
+            "opacity": {
+              "value": `${opacity}`,         // Opacity of the stars
+              "random": false,       // Do not randomize opacity
+              "anim": {
+                "enable": false,     // No opacity animation
+                "speed": 1,
+                "opacity_min": 0.1,
+                "sync": false
+              }
+            },
+            "size": {
+              "value": 7,            // Size of the stars
+              "random": true,        // Randomize star size
+              "anim": {
+                "enable": false,     // No size animation
+                "speed": 40,
+                "size_min": 0.1,
+                "sync": false
+              }
+            },
+            "line_linked": {
+              "enable": false        // Disable linking lines between stars
+            },
+            "move": {
+              "enable": true,        // Enable particle movement
+              "speed": 2,            // Movement speed of stars
+              "direction": "none",   // Movement direction (none means random movement)
+              "random": true,        // Enable random movement
+              "straight": false,     // Do not move in a straight line
+              "out_mode": "out",     // Stars will disappear when they leave the canvas
+              "bounce": false,       // Disable bouncing behavior
+              "attract": {
+                "enable": false,     // Disable attraction between particles
+                "rotateX": 600,
+                "rotateY": 1200
+              }
+            }
+          },
+          "interactivity": {
+            "detect_on": "canvas",      // Detect interactions on canvas
+            "events": {
+              "onhover": {
+                "enable": true,         // Enable hover effect
+                "mode": "grab"          // Hover effect mode: 'grab' stars with mouse
+              },
+              "onclick": {
+                "enable": true,         // Enable click interaction
+                "mode": "push"          // On click, push new stars
+              },
+              "resize": true            // Allow resizing with the window
+            },
+            "modes": {
+              "grab": {
+                "distance": 200,        // Grab mode distance
+                "line_linked": {
+                  "opacity": 1          // Line opacity when grabbing
+                }
+              },
+              "bubble": {
+                "distance": 400,
+                "size": 40,
+                "duration": 2,
+                "opacity": 8,
+                "speed": 3
+              },
+              "repulse": {
+                "distance": 200,
+                "duration": 0.4
+              },
+              "push": {
+                "particles_nb": 4       // Number of stars to push on click
+              },
+              "remove": {
+                "particles_nb": 2       // Number of stars to remove on click
+              }
+            }
+          },
+          "retina_detect": true,        // Enable retina detection
+          "config_demo": {
+            "hide_card": false,
+            "background_color": "#000000",  // Background color (black, for a space-like effect)
+            "background_image": "",
+            "background_position": "50% 50%",
+            "background_repeat": "no-repeat",
+            "background_size": "cover"
+          }
+        }
+
+    );
+}
+function initParticlesConfetti(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+        {
+          "particles": {
+            "number": {
+              "value": 100,           // Number of confetti particles
+              "density": {
+                "enable": true,       // Enable particle density
+                "value_area": 800     // Area covered by particles
+              }
+            },
+            "color": {
+              "value": ["#f54242", "#f5a442", "#f5dd42", "#42f554", "#4287f5", "#aa42f5"] // Confetti colors (multiple colors)
+            },
+            "shape": {
+              "type": "polygon",      // Shape of particles (polygon for confetti-like effect)
+              "stroke": {
+                "width": 1,           // Stroke width
+                "color": "#ffffff"    // Stroke color (optional)
+              },
+              "polygon": {
+                "nb_sides": 5         // Number of sides for polygonal confetti (5-sided confetti)
+              }
+            },
+            "opacity": {
+              "value": `${opacity}`,           // Opacity of the confetti
+              "random": true,         // Randomize opacity for each particle
+              "anim": {
+                "enable": false,      // No opacity animation
+                "speed": 1,
+                "opacity_min": 0.1,
+                "sync": false
+              }
+            },
+            "size": {
+              "value": 10,            // Size of confetti particles
+              "random": true,         // Randomize size for variety
+              "anim": {
+                "enable": false,      // No size animation
+                "speed": 40,
+                "size_min": 0.1,
+                "sync": false
+              }
+            },
+            "line_linked": {
+              "enable": false         // Disable line linking for confetti
+            },
+            "move": {
+              "enable": true,         // Enable particle movement
+              "speed": 6,             // Speed of confetti falling
+              "direction": "bottom",  // Direction of movement (falling down like real confetti)
+              "random": false,        // Do not randomize direction
+              "straight": false,      // Confetti should not move in a straight line
+              "out_mode": "out",      // Confetti leaves the canvas when falling out
+              "bounce": false,        // Disable bouncing behavior
+              "attract": {
+                "enable": false,      // Disable attraction between confetti particles
+                "rotateX": 600,
+                "rotateY": 1200
+              }
+            }
+          },
+          "interactivity": {
+            "detect_on": "canvas",     // Detect interactivity on the canvas
+            "events": {
+              "onhover": {
+                "enable": false        // Disable hover effect (confetti should just fall)
+              },
+              "onclick": {
+                "enable": true,        // Enable click effect
+                "mode": "push"         // On click, push more confetti particles
+              },
+              "resize": true           // Enable resizing the canvas
+            },
+            "modes": {
+              "grab": {
+                "distance": 400,
+                "line_linked": {
+                  "opacity": 1
+                }
+              },
+              "bubble": {
+                "distance": 400,
+                "size": 40,
+                "duration": 2,
+                "opacity": 8,
+                "speed": 3
+              },
+              "repulse": {
+                "distance": 200,
+                "duration": 0.4
+              },
+              "push": {
+                "particles_nb": 10      // Push more confetti particles on click
+              },
+              "remove": {
+                "particles_nb": 2
+              }
+            }
+          },
+          "retina_detect": true,        // Enable retina detection for sharper display
+          "config_demo": {
+            "hide_card": false,
+            "background_color": "#ffffff",  // Background color (white for a clean look)
+            "background_image": "",
+            "background_position": "50% 50%",
+            "background_repeat": "no-repeat",
+            "background_size": "cover"
+          }
+        }
+
+
+    );
+}
+function initParticlesFirework(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+        {
+          "particles": {
+            "number": {
+              "value": 50,            // Number of particles (firework sparks)
+              "density": {
+                "enable": true,       // Enable density
+                "value_area": 800     // Area of effect
+              }
+            },
+            "color": {
+              "value": ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff"] // Multiple colors for fireworks
+            },
+            "shape": {
+              "type": "circle",       // Shape of particles (fireworks look like circles)
+              "stroke": {
+                "width": 2,           // Stroke width for the firework lines
+                "color": "#ffffff"    // Stroke color
+              }
+            },
+            "opacity": {
+              "value": `${opacity}`,  // Full opacity for brightness
+              "random": false,        // No random opacity
+              "anim": {
+                "enable": true,       // Enable opacity animation to simulate fireworks fading out
+                "speed": 3,           // Animation speed
+                "opacity_min": 0,     // Minimum opacity (fade out completely)
+                "sync": false         // Each particle fades independently
+              }
+            },
+            "size": {
+              "value": 4,             // Size of the firework particles (sparks)
+              "random": true,         // Random size for more realistic sparks
+              "anim": {
+                "enable": true,       // Enable size animation for growing/shrinking effect
+                "speed": 10,          // Speed of size animation
+                "size_min": 0.1,      // Minimum size after shrinking
+                "sync": false         // Each particle animates independently
+              }
+            },
+            "line_linked": {
+              "enable": false         // No linking lines between particles
+            },
+            "move": {
+              "enable": true,         // Enable movement of particles (firework explosion effect)
+              "speed": 10,            // High speed to simulate explosion
+              "direction": "none",    // Explodes outward in all directions
+              "random": false,        // Not random, follows the explosion pattern
+              "straight": false,      // Particles do not move in a straight line
+              "out_mode": "out",      // Particles disappear when they leave the canvas
+              "bounce": false,        // No bouncing for fireworks
+              "attract": {
+                "enable": false,      // Disable attraction between particles
+                "rotateX": 600,
+                "rotateY": 1200
+              }
+            }
+          },
+          "interactivity": {
+            "detect_on": "canvas",     // Detect interactivity on the canvas
+            "events": {
+              "onhover": {
+                "enable": false        // No hover interaction for fireworks
+              },
+              "onclick": {
+                "enable": true,        // Enable click interaction
+                "mode": "push"         // On click, create new firework explosions
+              },
+              "resize": true           // Enable canvas resizing
+            },
+            "modes": {
+              "push": {
+                "particles_nb": 10      // On click, 10 new particles explode
+              },
+              "remove": {
+                "particles_nb": 2       // Remove particles on click (optional)
+              }
+            }
+          },
+          "retina_detect": true,        // Enable retina detection for sharper display
+          "config_demo": {
+            "hide_card": false,
+            "background_color": "#000000",  // Black background for night sky effect
+            "background_image": "",
+            "background_position": "50% 50%",
+            "background_repeat": "no-repeat",
+            "background_size": "cover"
+          }
+        }
+
+    );
+}
+function initParticlesWave(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+      "particles": {
+        "number": {
+          "value": 50,           // Number of wave particles
+          "density": {
+            "enable": true,       // Enable density
+            "value_area": 800     // Area covered by particles
+          }
+        },
+        "color": {
+          "value": `${color}`      // Color of the waves (light blue, adjust to your needs)
+        },
+        "shape": {
+          "type": "circle",       // Shape of wave particles (circles)
+          "stroke": {
+            "width": 0,           // No stroke around the circles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,         // Medium opacity for a translucent wave effect
+          "random": false,        // No random opacity
+          "anim": {
+            "enable": false,      // No opacity animation
+            "speed": 1,
+            "opacity_min": 0.1,
+            "sync": false
+          }
+        },
+        "size": {
+          "value": 6,             // Size of wave particles
+          "random": true,         // Randomize size for variety
+          "anim": {
+            "enable": true,       // Enable size animation
+            "speed": 5,           // Speed of size change (pulsating effect)
+            "size_min": 2,        // Minimum size
+            "sync": false         // Don't sync size changes
+          }
+        },
+        "line_linked": {
+          "enable": false         // No linking between particles
+        },
+        "move": {
+          "enable": true,         // Enable movement of wave particles
+          "speed": 2,             // Slow speed to simulate wave-like movement
+          "direction": "none",    // Random movement direction
+          "random": false,        // No random movement (consistent wave movement)
+          "straight": false,      // Wave particles shouldn't move in a straight line
+          "out_mode": "bounce",   // Wave particles bounce off the edges of the canvas
+          "bounce": true,         // Enable bounce behavior for particles
+          "attract": {
+            "enable": true,       // Enable attraction to create wave-like effect
+            "rotateX": 600,       // Horizontal wave movement
+            "rotateY": 1200       // Vertical wave movement
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": true,        // Enable hover effect
+            "mode": "repulse"      // Repel particles on hover to simulate water ripple effect
+          },
+          "onclick": {
+            "enable": true,        // Enable click effect
+            "mode": "push"         // Push more wave particles on click
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 100,       // Repulse wave particles when mouse hovers over
+            "duration": 0.4
+          },
+          "push": {
+            "particles_nb": 4      // Push 4 more particles on click
+          },
+          "remove": {
+            "particles_nb": 2      // Remove particles on click (optional)
+          }
+        }
+      },
+      "retina_detect": true,         // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000", // Background color (black to contrast with waves, adjust to your liking)
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+    
+    );
+}
+function initParticlesExplosion(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+          "particles": {
+            "number": {
+              "value": 80,            // Number of explosion particles
+              "density": {
+                "enable": true,       // Enable density
+                "value_area": 800     // Area of effect
+              }
+            },
+            "color": {
+              "value": ["#ff0000", "#ff8000", "#ffff00", "#ffffff"] // Colors of the explosion particles (red, orange, yellow, white)
+            },
+            "shape": {
+              "type": "circle",       // Shape of explosion particles (circles)
+              "stroke": {
+                "width": 0,           // No stroke
+                "color": "#000000"
+              }
+            },
+            "opacity": {
+              "value": `${opacity}`,  // Full opacity to make the particles bright
+              "random": false,        // No random opacity
+              "anim": {
+                "enable": true,       // Enable opacity animation
+                "speed": 2,           // Speed of opacity reduction (fading out effect)
+                "opacity_min": 0,     // Minimum opacity (completely fades out)
+                "sync": false         // Each particle fades out independently
+              }
+            },
+            "size": {
+              "value": 10,            // Initial size of explosion particles
+              "random": true,         // Randomize size for more dynamic effect
+              "anim": {
+                "enable": true,       // Enable size animation
+                "speed": 20,          // Fast size change to simulate explosion growth and decay
+                "size_min": 0.1,      // Minimum size after shrinkage
+                "sync": false         // Each particle changes size independently
+              }
+            },
+            "line_linked": {
+              "enable": false         // No lines linking particles (explosion particles are independent)
+            },
+            "move": {
+              "enable": true,         // Enable movement of explosion particles
+              "speed": 15,            // High speed to simulate explosion burst
+              "direction": "none",    // Explodes outward in all directions
+              "random": true,         // Random movement to enhance explosion effect
+              "straight": false,      // Particles should not move in straight lines
+              "out_mode": "out",      // Particles disappear when they leave the canvas
+              "bounce": false,        // No bouncing behavior for explosion particles
+              "attract": {
+                "enable": false,      // Disable attraction between particles
+                "rotateX": 600,
+                "rotateY": 1200
+              }
+            }
+          },
+          "interactivity": {
+            "detect_on": "canvas",     // Detect interactivity on the canvas
+            "events": {
+              "onhover": {
+                "enable": false        // No hover interaction for explosion
+              },
+              "onclick": {
+                "enable": true,        // Enable click interaction
+                "mode": "push"         // Create more explosion particles on click
+              },
+              "resize": true           // Enable canvas resizing
+            },
+            "modes": {
+              "push": {
+                "particles_nb": 50      // Push 50 new particles on click to create an additional explosion
+              },
+              "remove": {
+                "particles_nb": 2       // Remove particles on click (optional)
+              }
+            }
+          },
+          "retina_detect": true,         // Enable retina detection for sharper display
+          "config_demo": {
+            "hide_card": false,
+            "background_color": "#000000", // Black background to highlight the explosion
+            "background_image": "",
+            "background_position": "50% 50%",
+            "background_repeat": "no-repeat",
+            "background_size": "cover"
+          }
+        }
+
+    
+    );
+}
+function initParticlesCloud(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+      "particles": {
+        "number": {
+          "value": 50,            // Number of cloud particles
+          "density": {
+            "enable": true,       // Enable density
+            "value_area": 800     // Area covered by cloud particles
+          }
+        },
+        "color": {
+          "value": "#d3d3d3"      // Light grey color for the clouds
+        },
+        "shape": {
+          "type": "circle",       // Shape of cloud particles (circles)
+          "stroke": {
+            "width": 0,           // No stroke for cloud particles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,           // Semi-transparent clouds
+          "random": false,        // Uniform opacity
+          "anim": {
+            "enable": false,      // No opacity animation
+            "speed": 1,
+            "opacity_min": 0.1,
+            "sync": false
+          }
+        },
+        "size": {
+          "value": 30,            // Large size for cloud particles
+          "random": true,         // Randomize size to create variation in cloud sizes
+          "anim": {
+            "enable": false,      // No size animation
+            "speed": 40,
+            "size_min": 10,       // Minimum cloud size
+            "sync": false         // Cloud particles change size independently
+          }
+        },
+        "line_linked": {
+          "enable": false         // No linking between particles (clouds move independently)
+        },
+        "move": {
+          "enable": true,         // Enable movement of clouds
+          "speed": 1,             // Slow speed to simulate drifting clouds
+          "direction": "right",   // Move clouds to the right
+          "random": false,        // Consistent direction for all clouds
+          "straight": true,       // Clouds move in a straight line
+          "out_mode": "out",      // Clouds disappear when they leave the canvas
+          "bounce": false,        // No bouncing behavior for clouds
+          "attract": {
+            "enable": false,      // No attraction between cloud particles
+            "rotateX": 600,
+            "rotateY": 1200
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": false        // No hover interaction for clouds
+          },
+          "onclick": {
+            "enable": false        // No click interaction for clouds
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 200,
+            "duration": 0.4
+          },
+          "push": {
+            "particles_nb": 4
+          },
+          "remove": {
+            "particles_nb": 2
+          }
+        }
+      },
+      "retina_detect": true,         // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#87CEEB", // Sky blue background to simulate a clear sky
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+
+    
+    );
+}
+function initParticlesSmoke(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+      "particles": {
+        "number": {
+          "value": 60,           // Number of smoke particles
+          "density": {
+            "enable": true,       // Enable density
+            "value_area": 800     // Area covered by smoke particles
+          }
+        },
+        "color": {
+          "value": `${color}`      // Color of the smoke (grey to simulate smoke)
+        },
+        "shape": {
+          "type": "circle",       // Shape of smoke particles (circles)
+          "stroke": {
+            "width": 0,           // No stroke around the smoke particles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,           // Low opacity for a subtle smoke effect
+          "random": true,         // Random opacity to make smoke more natural
+          "anim": {
+            "enable": true,       // Enable opacity animation
+            "speed": 1,           // Slow speed for a gradual fade effect
+            "opacity_min": 0.05,  // Minimum opacity
+            "sync": false         // Each particle fades independently
+          }
+        },
+        "size": {
+          "value": 20,            // Size of smoke particles
+          "random": true,         // Randomize size for variation
+          "anim": {
+            "enable": true,       // Enable size animation
+            "speed": 5,           // Speed of size change (puffing effect)
+            "size_min": 10,       // Minimum size
+            "sync": false         // Smoke particles change size independently
+          }
+        },
+        "line_linked": {
+          "enable": false         // No linking between particles (smoke particles move freely)
+        },
+        "move": {
+          "enable": true,         // Enable movement of smoke particles
+          "speed": 2,             // Slow speed for a floating smoke effect
+          "direction": "top",     // Smoke rises upwards
+          "random": false,        // Uniform movement direction for all particles
+          "straight": false,      // Smoke particles should not move in straight lines
+          "out_mode": "out",      // Particles disappear when they leave the canvas
+          "bounce": false,        // No bouncing behavior for smoke
+          "attract": {
+            "enable": false,      // No attraction between smoke particles
+            "rotateX": 600,
+            "rotateY": 1200
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": false        // No hover interaction for smoke
+          },
+          "onclick": {
+            "enable": false        // No click interaction for smoke
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 200,
+            "duration": 0.4
+          },
+          "push": {
+            "particles_nb": 4
+          },
+          "remove": {
+            "particles_nb": 2
+          }
+        }
+      },
+      "retina_detect": true,         // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000", // Black background to simulate dark environment for smoke
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+
+
+    
+    );
+}
+function initParticlesFire(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+      "particles": {
+        "number": {
+          "value": 60,             // Number of fire particles
+          "density": {
+            "enable": true,        // Enable density
+            "value_area": 800      // Area covered by fire particles
+          }
+        },
+        "color": {
+          "value": ["#ff4500", "#ffae00", "#ff0000", "#ff6347", "#ffff00"] // Colors of fire particles (orange, red, yellow)
+        },
+        "shape": {
+          "type": "circle",        // Shape of fire particles (circles)
+          "stroke": {
+            "width": 0,            // No stroke for fire particles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,            // High opacity to make the fire particles bright
+          "random": false,         // Uniform opacity for all fire particles
+          "anim": {
+            "enable": true,        // Enable opacity animation for a flickering effect
+            "speed": 2,            // Flicker speed
+            "opacity_min": 0.3,    // Minimum opacity for flicker effect
+            "sync": false          // Each particle flickers independently
+          }
+        },
+        "size": {
+          "value": 5,              // Size of fire particles
+          "random": true,          // Randomize size to simulate natural flames
+          "anim": {
+            "enable": true,        // Enable size animation for growing and shrinking flames
+            "speed": 5,            // Speed of size change
+            "size_min": 2,         // Minimum size of the particles
+            "sync": false          // Fire particles animate independently
+          }
+        },
+        "line_linked": {
+          "enable": false          // No linking between fire particles
+        },
+        "move": {
+          "enable": true,          // Enable movement of fire particles
+          "speed": 7,              // Speed of fire movement (flickering motion)
+          "direction": "top",      // Fire rises upwards
+          "random": false,         // Fire particles follow consistent movement direction
+          "straight": false,       // Fire particles move in wavy lines (not straight)
+          "out_mode": "out",       // Fire particles disappear when they leave the canvas
+          "bounce": false,         // No bouncing behavior for fire
+          "attract": {
+            "enable": false,       // No attraction between fire particles
+            "rotateX": 600,
+            "rotateY": 1200
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": false        // No hover interaction for fire
+          },
+          "onclick": {
+            "enable": true,        // On click, add more fire particles
+            "mode": "push"         // Push more fire particles on click
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "push": {
+            "particles_nb": 10      // Add 10 fire particles on click
+          },
+          "remove": {
+            "particles_nb": 2       // Remove particles on click (optional)
+          }
+        }
+      },
+      "retina_detect": true,         // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000", // Black background to highlight the fire
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+
+
+
+    
+    );
+}
+function initParticlesSpiral(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+      "particles": {
+        "number": {
+          "value": 50,             // Number of spiral particles
+          "density": {
+            "enable": true,        // Enable density
+            "value_area": 800      // Area covered by particles
+          }
+        },
+        "color": {
+          "value": ["#ff66ff", "#66ff66", "#ff6666", "#6666ff", "#ffff66"] // Colors of the spiral particles
+        },
+        "shape": {
+          "type": "circle",        // Shape of spiral particles (circles)
+          "stroke": {
+            "width": 0,            // No stroke around the particles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,            // Semi-transparent particles for a glowing effect
+          "random": false,         // Uniform opacity
+          "anim": {
+            "enable": true,        // Enable opacity animation
+            "speed": 1,            // Speed of opacity change
+            "opacity_min": 0.3,    // Minimum opacity for glowing effect
+            "sync": false          // Each particle changes opacity independently
+          }
+        },
+        "size": {
+          "value": 10,             // Size of spiral particles
+          "random": true,          // Randomize size for a dynamic effect
+          "anim": {
+            "enable": true,        // Enable size animation
+            "speed": 5,            // Speed of size change
+            "size_min": 5,         // Minimum size
+            "sync": false          // Each particle changes size independently
+          }
+        },
+        "line_linked": {
+          "enable": false          // No linking between particles
+        },
+        "move": {
+          "enable": true,          // Enable movement of spiral particles
+          "speed": 2,              // Speed of particle movement
+          "direction": "none",     // No specific direction
+          "random": false,         // No random movement
+          "straight": false,       // Particles should not move in straight lines
+          "out_mode": "out",       // Particles disappear when they leave the canvas
+          "bounce": false,         // No bouncing behavior
+          "attract": {
+            "enable": true,        // Enable attraction to create a spiral effect
+            "rotateX": 600,        // Rotation along the X-axis for the spiral effect
+            "rotateY": 1200        // Rotation along the Y-axis for the spiral effect
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": true,        // Enable hover interaction
+            "mode": "repulse"      // Repel particles when hovering
+          },
+          "onclick": {
+            "enable": true,        // Enable click interaction
+            "mode": "push"         // Push more particles on click
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 100,       // Repulse particles when hovering
+            "duration": 0.4
+          },
+          "push": {
+            "particles_nb": 4      // Push 4 particles on click
+          },
+          "remove": {
+            "particles_nb": 2      // Remove particles on click (optional)
+          }
+        }
+      },
+      "retina_detect": true,        // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000", // Black background to highlight the glowing spiral particles
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+
+
+
+
+
+    
+    );
+}
+function initParticlesGalaxy(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+    {
+      "particles": {
+        "number": {
+          "value": 300,            // Number of stars in the galaxy
+          "density": {
+            "enable": true,        // Enable density
+            "value_area": 800      // Area covered by particles
+          }
+        },
+        "color": {
+          "value": ["#ffffff", "#ffcc00", "#ccff00", "#00ccff", "#ff00cc"] // Different colors for stars (white, yellow, blue, etc.)
+        },
+        "shape": {
+          "type": "circle",        // Shape of stars (circles)
+          "stroke": {
+            "width": 0,            // No stroke around the stars
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,            // Slightly transparent stars for a glowing effect
+          "random": true,          // Random opacity to simulate twinkling stars
+          "anim": {
+            "enable": true,        // Enable opacity animation for twinkling effect
+            "speed": 1,            // Speed of the twinkling effect
+            "opacity_min": 0.2,    // Minimum opacity for the twinkle effect
+            "sync": false          // Each star twinkles independently
+          }
+        },
+        "size": {
+          "value": 3,              // Size of stars
+          "random": true,          // Randomize size for variety in star brightness
+          "anim": {
+            "enable": true,        // Enable size animation for twinkling effect
+            "speed": 5,            // Speed of size change
+            "size_min": 1,         // Minimum size of stars
+            "sync": false          // Each star twinkles independently
+          }
+        },
+        "line_linked": {
+          "enable": false          // No linking between stars
+        },
+        "move": {
+          "enable": true,          // Enable movement of stars
+          "speed": 0.5,            // Slow speed for a gentle drifting motion
+          "direction": "none",     // Stars move in random directions
+          "random": true,          // Random movement for stars
+          "straight": false,       // Stars should not move in straight lines
+          "out_mode": "out",       // Stars disappear when they leave the canvas
+          "bounce": false,         // No bouncing behavior for stars
+          "attract": {
+            "enable": true,        // Enable attraction to create a galaxy-like effect
+            "rotateX": 600,        // Rotation along X-axis to simulate galaxy's spiral
+            "rotateY": 1200        // Rotation along Y-axis to simulate galaxy's spiral
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": true,        // Enable hover interaction
+            "mode": "repulse"      // Repel stars when hovering
+          },
+          "onclick": {
+            "enable": true,        // On click, push more stars
+            "mode": "push"         // Push new stars on click
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 100,       // Repulse stars when hovering
+            "duration": 0.4
+          },
+          "push": {
+            "particles_nb": 4      // Push 4 stars on click
+          },
+          "remove": {
+            "particles_nb": 2      // Remove stars on click (optional)
+          }
+        }
+      },
+      "retina_detect": true,         // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000", // Black background to simulate space
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+
+
+
+
+
+
+    
+    );
+}
+function initParticlesRepulsion(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+   {
+      "particles": {
+        "number": {
+          "value": 30,           // Number of particles
+          "density": {
+            "enable": true,       // Enable density
+            "value_area": 800     // Area covered by particles
+          }
+        },
+        "color": {
+          "value": `${color}` // Colors for particles (red, green, blue)
+        },
+        "shape": {
+          "type": "circle",       // Shape of particles (circles)
+          "stroke": {
+            "width": 0,           // No stroke around the particles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,           // Opacity of particles
+          "random": false,        // Uniform opacity
+          "anim": {
+            "enable": false,      // No opacity animation
+            "speed": 1,
+            "opacity_min": 0.1,
+            "sync": false
+          }
+        },
+        "size": {
+          "value": 10,             // Size of particles
+          "random": true,         // Randomize size for variety
+          "anim": {
+            "enable": false,      // No size animation
+            "speed": 40,
+            "size_min": 0.1,
+            "sync": false
+          }
+        },
+        "line_linked": {
+          "enable": false         // No linking between particles
+        },
+        "move": {
+          "enable": true,         // Enable movement of particles
+          "speed": 3,             // Speed of particle movement
+          "direction": "none",    // Particles move in random directions
+          "random": true,         // Random movement
+          "straight": false,      // Particles should not move in straight lines
+          "out_mode": "bounce",   // Particles bounce back when they hit the edges
+          "bounce": true,         // Enable bouncing effect
+          "attract": {
+            "enable": true,       // Enable attraction/repulsion effect
+            "rotateX": 600,       // Rotation along X-axis for attraction/repulsion
+            "rotateY": 1200       // Rotation along Y-axis for attraction/repulsion
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",     // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": true,        // Enable hover interaction
+            "mode": "repulse"      // Repel particles when hovering over them
+          },
+          "onclick": {
+            "enable": true,        // Enable click interaction
+            "mode": "push"         // Push more particles on click
+          },
+          "resize": true           // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 100,       // Distance for repulse effect
+            "duration": 0.4        // Duration of repulse effect
+          },
+          "push": {
+            "particles_nb": 4      // Push 4 particles on click
+          },
+          "remove": {
+            "particles_nb": 2      // Remove particles on click
+          }
+        }
+      },
+      "retina_detect": true,        // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000", // Black background to highlight the particles
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+    
+    );
+}
+function initParticlesGravity(color,opacity) {
+    particlesJS(
+        "particles-js",
+
+   {
+      "particles": {
+        "number": {
+          "value": 70,              // Number of particles affected by gravity
+          "density": {
+            "enable": true,          // Enable density
+            "value_area": 800        // Area covered by particles
+          }
+        },
+        "color": {
+          "value": `${color}`  // Colors for the particles
+        },
+        "shape": {
+          "type": "circle",          // Shape of the particles (circles)
+          "stroke": {
+            "width": 0,              // No stroke around the particles
+            "color": "#000000"
+          }
+        },
+        "opacity": {
+          "value": `${opacity}`,              // Opacity of the particles
+          "random": false,           // Uniform opacity for all particles
+          "anim": {
+            "enable": false,         // No opacity animation
+            "speed": 1,
+            "opacity_min": 0.1,
+            "sync": false
+          }
+        },
+        "size": {
+          "value": 5,                // Size of the particles
+          "random": true,            // Randomize size for variety
+          "anim": {
+            "enable": false,         // No size animation
+            "speed": 40,
+            "size_min": 0.1,
+            "sync": false
+          }
+        },
+        "line_linked": {
+          "enable": false            // No linking between particles
+        },
+        "move": {
+          "enable": true,            // Enable movement of particles
+          "speed": 2,                // Speed of particle movement
+          "direction": "bottom",     // Particles fall downwards (gravity effect)
+          "random": false,           // No random movement, straight down
+          "straight": true,          // Particles move in straight lines
+          "out_mode": "out",         // Particles disappear when they leave the canvas
+          "bounce": false,           // No bouncing behavior for particles
+          "attract": {
+            "enable": false,         // No attraction between particles
+            "rotateX": 600,
+            "rotateY": 1200
+          }
+        }
+      },
+      "interactivity": {
+        "detect_on": "canvas",        // Detect interactivity on the canvas
+        "events": {
+          "onhover": {
+            "enable": true,           // Enable hover interaction
+            "mode": "repulse"         // Repel particles when hovering
+          },
+          "onclick": {
+            "enable": true,           // Enable click interaction
+            "mode": "push"            // Push more particles on click
+          },
+          "resize": true              // Enable canvas resizing
+        },
+        "modes": {
+          "grab": {
+            "distance": 400,
+            "line_linked": {
+              "opacity": 1
+            }
+          },
+          "bubble": {
+            "distance": 400,
+            "size": 40,
+            "duration": 2,
+            "opacity": 8,
+            "speed": 3
+          },
+          "repulse": {
+            "distance": 100,          // Distance for repulse effect
+            "duration": 0.4           // Duration of repulse effect
+          },
+          "push": {
+            "particles_nb": 4         // Push 4 particles on click
+          },
+          "remove": {
+            "particles_nb": 2         // Remove particles on click (optional)
+          }
+        }
+      },
+      "retina_detect": true,           // Enable retina detection for sharper display
+      "config_demo": {
+        "hide_card": false,
+        "background_color": "#000000",  // Black background to highlight the particles
+        "background_image": "",
+        "background_position": "50% 50%",
+        "background_repeat": "no-repeat",
+        "background_size": "cover"
+      }
+    }
+
+
+
+    
+    );
+}
+
+
+
+
+
